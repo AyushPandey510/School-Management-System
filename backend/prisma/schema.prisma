@@ -1,0 +1,184 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider             = "prisma-client-py"
+  recursive_type_depth = 5
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum FeeStatus {
+  PAID
+  PENDING
+  OVERDUE
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  role          Role           @default(STUDENT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  leaveRequests  LeaveRequest[]
+}
+
+model ClassSection {
+  id          String   @id @default(uuid())
+  className   String   // e.g. "Grade 10"
+  sectionName String   // e.g. "A"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  students   StudentProfile[]
+  schedules  ClassSchedule[]
+  homeworks  Homework[]
+}
+
+model StudentProfile {
+  id           String   @id @default(uuid())
+  name         String
+  parentsEmail String?
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  classSectionId String?
+  classSection   ClassSection? @relation(fields: [classSectionId], references: [id], onDelete: SetNull)
+
+  grades      Grade[]
+  attendances Attendance[]
+  fees        FeeRecord[]
+}
+
+model TeacherProfile {
+  id        String   @id @default(uuid())
+  name      String
+  subject   String   // Primary subject they teach
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  schedules ClassSchedule[]
+}
+
+model Grade {
+  id         String         @id @default(uuid())
+  studentId  String
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject    String         // e.g. "Mathematics", "Science"
+  examName   String         @default("Class Assignment") // e.g. "Midterm", "Final Exam"
+  score      Float
+  maxScore   Float          @default(100)
+  comments   String?
+  date       DateTime       @default(now())
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  studentId String
+  student   StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date      DateTime         @default(now())
+  status    AttendanceStatus @default(PRESENT)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([studentId, date])
+}
+
+model ClassSchedule {
+  id             String       @id @default(uuid())
+  classSectionId String
+  classSection   ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  teacherId      String
+  teacher        TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject        String
+  dayOfWeek      String       // "Monday", "Tuesday", etc.
+  startTime      String       // "09:00"
+  endTime        String       // "09:45"
+  roomName       String       @default("Room 101")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Announcement {
+  id             String   @id @default(uuid())
+  title          String
+  content        String
+  targetAudience String   @default("ALL") // "ALL", "TEACHERS", "STUDENTS"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Homework {
+  id             String       @id @default(uuid())
+  title          String
+  description    String
+  dueDate        DateTime
+  subject        String
+  classSectionId String
+  classSection   ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model FeeRecord {
+  id          String    @id @default(uuid())
+  studentId   String
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title       String    // e.g. "Tuition Fees Term 1"
+  amount      Float
+  status      FeeStatus @default(PENDING)
+  dueDate     DateTime
+  paymentDate DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model LeaveRequest {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate DateTime
+  endDate   DateTime
+  reason    String
+  status    LeaveStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model GeneratedQuiz {
+  id            String   @id @default(uuid())
+  creatorId     String   // Can be userId of student or teacher
+  creatorRole   Role
+  subject       String
+  topic         String
+  questionsJson String   // JSON string storing the quiz data
+  createdAt     DateTime @default(now())
+}
